@@ -1,0 +1,86 @@
+# ================================
+# Environment / Secrets
+# ================================
+.env
+.env.*
+!.env.example
+
+# ================================
+# Python
+# ================================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*$py.class
+
+# ================================
+# Virtual environments
+# ================================
+venv/
+env/
+.venv/
+ENV/
+
+# ================================
+# Django
+# ================================
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Django generated files
+staticfiles/
+media/
+
+# ================================
+# Node / React / Vite
+# ================================
+node_modules/
+**/node_modules/
+
+dist/
+build/
+.vite/
+**/.vite/
+
+# ================================
+# IDE
+# ================================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ================================
+# OS
+# ================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ================================
+# Testing / Coverage
+# ================================
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# ================================
+# Temporary / Cache
+# ================================
+*.tmp
+*.temp
+*.bak
+.cache/
+.parcel-cache/
+
+# ================================
+# Python packaging
+# ================================
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+wheels/
