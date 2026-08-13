@@ -12,7 +12,6 @@ class Permissionmodel(models.Model):
     first_name=models.CharField(max_length=100)
     Last_name=models.CharField(max_length=100)
     email=models.EmailField()
-    password=models.CharField(max_length=20, unique=True)
     role=models.CharField(max_length=20,choices=role_choice, default='patient')
     phone=models.IntegerField()
     is_active=models.BooleanField(default=True)

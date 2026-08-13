@@ -22,5 +22,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('token/', TokenObtainPairView.as_view()),
     path('token/refresh/', TokenRefreshView.as_view()),
-    path('', include('accounts.urls'))
+    path('', include('accounts.urls')),
+    path('', include('Patients.urls')),
+    path('', include('Doctors.urls')),
 ]
