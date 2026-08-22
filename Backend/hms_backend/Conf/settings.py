@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'Patients',
     'Doctors',
     'Appoinments',
+    'Medical_Records',
 ]
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
