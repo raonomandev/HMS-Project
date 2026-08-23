@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'Doctors',
     'Appoinments',
     'Medical_Records',
+    'Prescriptions',
 ]
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -138,3 +139,7 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+"""
+"Analyze this Upwork job. Tell me what the client actually needs, what skills are required, what questions I should ask, and what parts of my portfolio are relevant. Don't write the final proposal yet."
+"""
