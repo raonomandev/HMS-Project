@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'Appoinments',
     'Medical_Records',
     'Prescriptions',
+    'Billings',
 ]
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -142,4 +143,5 @@ MAILERS = {
 
 """
 "Analyze this Upwork job. Tell me what the client actually needs, what skills are required, what questions I should ask, and what parts of my portfolio are relevant. Don't write the final proposal yet."
+"Now help me draft a concise proposal based only on my actual experience."
 """

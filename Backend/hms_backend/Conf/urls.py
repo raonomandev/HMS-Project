@@ -28,4 +28,5 @@ urlpatterns = [
     path('', include('Appoinments.urls')),
     path('', include('Medical_Records.urls')),
     path('', include('Prescriptions.urls')),
+    path('', include('Billings.urls')),
 ]
