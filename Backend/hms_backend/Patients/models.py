@@ -15,13 +15,19 @@ class PatientModel(models.Model):
         ('Asthma', 'Asthma'),
         ('Back Pain', 'Back Pain'),
     )
+    Status=(
+        ('Critical', 'Critical'),
+        ('Recovered', 'Recovered'),
+        ('Active', 'Active'),
+    )
 
-    patient_name=models.CharField(max_length=100)
-    Age=models.PositiveIntegerField()
-    Gender=models.CharField(max_length=100, choices=gender, default="Male")
+    name=models.CharField(max_length=100)
+    age=models.PositiveIntegerField()
+    gender=models.CharField(max_length=100, choices=gender, default="Male")
+    email=models.EmailField(max_length=100)
     phone=models.IntegerField()
-    Condition=models.CharField(max_length=100, choices=condition, default="Cardiac")
-    Status=models.BooleanField(default=True)
+    Condition=models.CharField(max_length=100, choices=condition, default="Migraine")
+    status=models.CharField(max_length=100, choices=Status, default="Active")
 
     def __str__(self):
-        return self.patient_name
+        return self.name

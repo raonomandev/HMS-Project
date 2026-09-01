@@ -9,14 +9,28 @@ export type Patient = {
   status: "Active" | "Recovered" | "Critical";
 };
 
+export type DoctorStatus =
+  | "Available"
+  | "On Leave"
+  | "In Surgery";
+
 export type Doctor = {
-  id: string;
-  name: string;
-  specialty: string;
-  department: string;
-  experience: string;
-  availability: string;
+  id: number;
+  Doctor_Name: string;
+  Age: number;
+  Gender: "Male" | "Female";
+  Department:
+    | "Cardiology"
+    | "Dermatology"
+    | "Endocrinology"
+    | "Neurology"
+    | "Oncology"
+    | "Anesthesiologists";
+  Experience: number;
+  Phone: number;
+  Status: DoctorStatus;
 };
+
 
 export type Appointment = {
   id: string;

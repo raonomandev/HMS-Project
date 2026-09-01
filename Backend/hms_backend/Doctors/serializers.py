@@ -4,7 +4,7 @@ from .models import DoctorModel
 class DoctorSerializer(serializers.ModelSerializer):
     class Meta:
         model=DoctorModel
-        fields='__all__'
+        fields=['id','Doctor_Name', 'Age', 'Gender', 'Department', 'Experience', 'Phone', 'Status']
 
         def create(self, validated_data):
             doctor=DoctorModel.objects.create(
