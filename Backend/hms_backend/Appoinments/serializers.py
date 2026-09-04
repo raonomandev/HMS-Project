@@ -1,14 +1,10 @@
-from http.client import CREATED
-
 from rest_framework import serializers
 from .models import AppoinmentModel
-
-
 
 class AppoinmentSerializer(serializers.ModelSerializer):
     class Meta:
         model=AppoinmentModel
-        fields='__all__'
+        fields=['id', 'Patient', 'Doctor',  'Date', 'Status']
 
     def create(self,validated_data):
         patient=validated_data['Patient']

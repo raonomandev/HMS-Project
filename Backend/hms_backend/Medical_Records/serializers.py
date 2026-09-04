@@ -9,4 +9,4 @@ class Medical_Record_Serializer(serializers.ModelSerializer):
 
     class Meta:
         model=Medical_Record_Model
-        fields=['id', 'patient', 'patient_name', 'doctor', 'doctor_name','appoinment', 'appoinment_date', 'Diagnose', 'Date'] 
+        fields=['id', 'patient', 'patient_name', 'doctor', 'doctor_name','appoinment', 'appoinment_date',  'Date']

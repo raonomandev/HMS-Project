@@ -8,7 +8,6 @@ import {
 } from "react";
 
 import {
-  appointments as seedAppointments,
   doctors as seedDoctors,
   patients as seedPatients,
 } from "../data/mock";
@@ -20,6 +19,10 @@ import type {
 } from "../types";
 
 import { apiFetch } from "../services/api";
+
+/* =========================================================
+   TYPES
+========================================================= */
 
 type Prescription = {
   id: string;
@@ -39,14 +42,14 @@ type Bill = {
   status: "Paid" | "Pending";
 };
 
-type RecordItem = {
-  id: string;
+export type RecordItem = {
+  id: string | number;
   patient: string;
-  type: string;
-  diagnosis: string;
   doctor: string;
+  patientId: number;
+  doctorId: number;
+  appointmentId: number;
   date: string;
-  notes: string;
 };
 
 type Message = {
@@ -115,17 +118,17 @@ type HMSState = {
   ) => Promise<void>;
 
   addAppointment: (
-    a: Omit<Appointment, "id">
-  ) => void;
+    a: Omit<Appointment, "id" | "Date">
+  ) => Promise<void>;
 
   updateAppointment: (
-    id: string,
-    a: Partial<Appointment>
-  ) => void;
+    id: number,
+    a: Partial<Omit<Appointment, "id" | "Date">>
+  ) => Promise<void>;
 
   deleteAppointment: (
-    id: string
-  ) => void;
+    id: number
+  ) => Promise<void>;
 
   addPrescription: (
     p: Omit<Prescription, "id">
@@ -135,9 +138,24 @@ type HMSState = {
     b: Omit<Bill, "id">
   ) => void;
 
-  addRecord: (
-    r: Omit<RecordItem, "id">
-  ) => void;
+  addRecord: (r: {
+    patient: number;
+    doctor: number;
+    appointment: number;
+  }) => Promise<void>;
+
+  updateRecord: (
+    id: string | number,
+    r: {
+      patient?: number;
+      doctor?: number;
+      appointment?: number;
+    }
+  ) => Promise<void>;
+
+  deleteRecord: (
+    id: string | number
+  ) => Promise<void>;
 
   sendMessage: (
     m: Omit<Message, "id" | "read" | "date">
@@ -152,6 +170,10 @@ type HMSState = {
   resetData: () => void;
 };
 
+/* =========================================================
+   DEFAULTS
+========================================================= */
+
 const defaults: Settings = {
   hospitalName: "MediFlow Hospital",
   adminName: "Noman",
@@ -162,6 +184,10 @@ const defaults: Settings = {
   appointmentAlerts: true,
   darkMode: true,
 };
+
+/* =========================================================
+   SEED DATA
+========================================================= */
 
 const seedPrescriptions: Prescription[] =
   seedPatients.slice(0, 5).map((p, i) => ({
@@ -223,7 +249,7 @@ const seedRecords: RecordItem[] =
     id: `MR-${900 + i}`,
     patient: p.name,
     type: "Consultation",
-    diagnosis: p.condition,
+    diagnosis: p.Condition,
     doctor:
       seedDoctors[i % seedDoctors.length].Doctor_Name,
     date: `2026-08-${String(
@@ -281,6 +307,10 @@ const seedNotifications: Notification[] = [
   },
 ];
 
+/* =========================================================
+   LOCAL STORAGE HELPER
+========================================================= */
+
 function useStored<T>(
   key: string,
   seed: T
@@ -312,8 +342,16 @@ function useStored<T>(
   return [value, setValue] as const;
 }
 
+/* =========================================================
+   CONTEXT
+========================================================= */
+
 const C =
   createContext<HMSState | null>(null);
+
+/* =========================================================
+   PROVIDER
+========================================================= */
 
 export function HMSProvider({
   children,
@@ -333,10 +371,7 @@ export function HMSProvider({
     );
 
   const [appointments, setAppointments] =
-    useStored<Appointment[]>(
-      "hms_appointments",
-      seedAppointments
-    );
+    useState<Appointment[]>([]);
 
   const [prescriptions, setPrescriptions] =
     useStored<Prescription[]>(
@@ -350,11 +385,12 @@ export function HMSProvider({
       seedBills
     );
 
+  /*
+   * Records are now backend-driven.
+   * No seed/localStorage records are used.
+   */
   const [records, setRecords] =
-    useStored<RecordItem[]>(
-      "hms_records",
-      seedRecords
-    );
+    useState<RecordItem[]>([]);
 
   const [messages, setMessages] =
     useStored<Message[]>(
@@ -374,16 +410,16 @@ export function HMSProvider({
       defaults
     );
 
-  /*
-  =====================================================
-  LOAD PATIENTS + DOCTORS FROM BACKEND
-  =====================================================
-  */
+  /* =======================================================
+     LOAD BACKEND DATA
+  ======================================================= */
 
   useEffect(() => {
     let mounted = true;
 
     async function loadBackendData() {
+      /* ---------------- PATIENTS ---------------- */
+
       try {
         const backendPatients =
           await apiFetch<Patient[]>(
@@ -400,6 +436,8 @@ export function HMSProvider({
         );
       }
 
+      /* ---------------- DOCTORS ---------------- */
+
       try {
         const backendDoctors =
           await apiFetch<Doctor[]>(
@@ -415,6 +453,71 @@ export function HMSProvider({
           error
         );
       }
+
+      /* ---------------- APPOINTMENTS ---------------- */
+
+      try {
+        const backendAppointments =
+          await apiFetch<Appointment[]>(
+            "/appoinment"
+          );
+
+        if (mounted) {
+          setAppointments(
+            backendAppointments
+          );
+        }
+      } catch (error) {
+        console.error(
+          "Failed to load appointments from backend:",
+          error
+        );
+
+        if (mounted) {
+          setAppointments([]);
+        }
+      }
+
+      /* ---------------- MEDICAL RECORDS ---------------- */
+
+      try {
+        const backendRecords =
+          await apiFetch<any[]>(
+            "/record"
+          );
+
+        if (mounted) {
+          const normalizedRecords: RecordItem[] =
+            backendRecords.map((record) => ({
+              id: record.id,
+              patient: record.patient_name ?? `Patient #${Number(record.patient)}`,
+              doctor: record.doctor_name ?? `Doctor #${Number(record.doctor)}`,
+              patientId: Number(record.patient),
+              doctorId: Number(record.doctor),
+              appointmentId: Number(record.appoinment),
+              date: record.Date ?? "",
+            }));
+
+          setRecords(normalizedRecords);
+        }
+      } catch (error) {
+        console.error(
+          "Failed to load medical records from backend:",
+          error
+        );
+
+        if (mounted) {
+          setRecords([]);
+        }
+      }
+    }
+
+    try {
+      localStorage.removeItem(
+        "hms_appointments"
+      );
+    } catch {
+      // Ignore localStorage errors
     }
 
     loadBackendData();
@@ -423,6 +526,10 @@ export function HMSProvider({
       mounted = false;
     };
   }, [setPatients, setDoctors]);
+
+  /* =======================================================
+     CONTEXT VALUE
+  ======================================================= */
 
   const value = useMemo<HMSState>(
     () => ({
@@ -436,11 +543,9 @@ export function HMSProvider({
       notifications,
       settings,
 
-      /*
-      =================================================
-      PATIENT CRUD
-      =================================================
-      */
+      /* ===================================================
+         PATIENTS
+      =================================================== */
 
       addPatient: async (p) => {
         const newPatient =
@@ -499,15 +604,18 @@ export function HMSProvider({
         );
       },
 
-      /*
-      =================================================
-      DOCTOR CRUD
-      =================================================
-      */
+      /* ===================================================
+         DOCTORS
+      =================================================== */
+
       addDoctor: async (d) => {
         console.log(
           "HMS ADD DOCTOR DATA:",
-          JSON.stringify(d, null, 2)
+          JSON.stringify(
+            d,
+            null,
+            2
+          )
         );
 
         const newDoctor =
@@ -525,10 +633,17 @@ export function HMSProvider({
         ]);
       },
 
-      updateDoctor: async (id, d) => {
+      updateDoctor: async (
+        id,
+        d
+      ) => {
         console.log(
           "HMS UPDATE DOCTOR DATA:",
-          JSON.stringify(d, null, 2)
+          JSON.stringify(
+            d,
+            null,
+            2
+          )
         );
 
         const updatedDoctor =
@@ -549,7 +664,9 @@ export function HMSProvider({
         );
       },
 
-      deleteDoctor: async (id) => {
+      deleteDoctor: async (
+        id
+      ) => {
         await apiFetch(
           `/doctor/${id}/`,
           {
@@ -560,109 +677,388 @@ export function HMSProvider({
         setDoctors((current) =>
           current.filter(
             (doctor) =>
-              String(doctor.id) !== String(id)
+              String(doctor.id) !==
+              String(id)
           )
         );
       },
 
-      /*
-      =================================================
-      OTHER MODULES
-      =================================================
-      */
+      /* ===================================================
+         APPOINTMENTS
+      =================================================== */
 
-      addAppointment: (a) =>
-        setAppointments((current) => [
-          ...current,
-          {
-            ...a,
-            id: `AP-${Date.now()}`,
-          },
-        ]),
+      addAppointment: async (a) => {
+        try {
+          const newAppointment =
+            await apiFetch<Appointment>(
+              "/appoinment",
+              {
+                method: "POST",
+                body: JSON.stringify({
+                  Patient: a.Patient,
+                  Doctor: a.Doctor,
+                  Status: a.Status,
+                }),
+              }
+            );
 
-      updateAppointment: (
+          setAppointments(
+            (current) => [
+              ...current,
+              newAppointment,
+            ]
+          );
+        } catch (error) {
+          console.error(
+            "Failed to add appointment:",
+            error
+          );
+
+          throw error;
+        }
+      },
+
+      updateAppointment: async (
         id,
         a
-      ) =>
-        setAppointments((current) =>
-          current.map((item) =>
-            String(item.id) === String(id)
-              ? { ...item, ...a }
-              : item
-          )
-        ),
+      ) => {
+        try {
+          const updatedAppointment =
+            await apiFetch<Appointment>(
+              `/appoinment/${id}/`,
+              {
+                method: "PUT",
+                body: JSON.stringify({
+                  ...(a.Patient !== undefined && {
+                    Patient: a.Patient,
+                  }),
+                  ...(a.Doctor !== undefined && {
+                    Doctor: a.Doctor,
+                  }),
+                  ...(a.Status !== undefined && {
+                    Status: a.Status,
+                  }),
+                }),
+              }
+            );
 
-      deleteAppointment: (
+          setAppointments(
+            (current) =>
+              current.map(
+                (appointment) =>
+                  Number(
+                    appointment.id
+                  ) === Number(id)
+                    ? updatedAppointment
+                    : appointment
+              )
+          );
+        } catch (error) {
+          console.error(
+            "Failed to update appointment:",
+            error
+          );
+
+          throw error;
+        }
+      },
+
+      deleteAppointment: async (
         id
-      ) =>
-        setAppointments((current) =>
-          current.filter(
-            (item) =>
-              String(item.id) !==
-              String(id)
-          )
-        ),
+      ) => {
+        try {
+          await apiFetch(
+            `/appoinment/${id}/`,
+            {
+              method: "DELETE",
+            }
+          );
+
+          setAppointments(
+            (current) =>
+              current.filter(
+                (appointment) =>
+                  Number(
+                    appointment.id
+                  ) !== Number(id)
+              )
+          );
+        } catch (error) {
+          console.error(
+            "Failed to delete appointment:",
+            error
+          );
+
+          throw error;
+        }
+      },
+
+      /* ===================================================
+         PRESCRIPTIONS
+      =================================================== */
 
       addPrescription: (p) =>
-        setPrescriptions((current) => [
-          ...current,
-          {
-            ...p,
-            id: `RX-${Date.now()}`,
-          },
-        ]),
+        setPrescriptions(
+          (current) => [
+            ...current,
+            {
+              ...p,
+              id: `RX-${Date.now()}`,
+            },
+          ]
+        ),
+
+      /* ===================================================
+         BILLING
+      =================================================== */
 
       addBill: (b) =>
-        setBills((current) => [
-          ...current,
-          {
-            ...b,
-            id: `INV-${Date.now()}`,
-          },
-        ]),
+        setBills(
+          (current) => [
+            ...current,
+            {
+              ...b,
+              id: `INV-${Date.now()}`,
+            },
+          ]
+        ),
 
-      addRecord: (r) =>
-        setRecords((current) => [
-          ...current,
+      /* ===================================================
+         MEDICAL RECORDS
+      =================================================== */
+
+      addRecord: async (r) => {
+        const patientId = Number(r.patient);
+        const doctorId = Number(r.doctor);
+        const appointmentId = Number(r.appointment);
+
+        if (!Number.isInteger(patientId) || patientId <= 0) {
+          throw new Error("Please select a valid patient.");
+        }
+
+        if (!Number.isInteger(doctorId) || doctorId <= 0) {
+          throw new Error("Please select a valid doctor.");
+        }
+
+        if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+          throw new Error("Please select a valid appointment.");
+        }
+
+        const selectedAppointment = appointments.find(
+          (appointment: any) => Number(appointment.id) === appointmentId
+        );
+
+        if (!selectedAppointment) {
+          throw new Error("Selected appointment was not found.");
+        }
+
+        if (
+          Number(selectedAppointment.Patient) !== patientId ||
+          Number(selectedAppointment.Doctor) !== doctorId
+        ) {
+          throw new Error(
+            "The selected appointment does not belong to this patient and doctor."
+          );
+        }
+
+        const payload = {
+          patient: patientId,
+          doctor: doctorId,
+          appoinment: appointmentId,
+        };
+
+        console.log(
+          "HMS ADD RECORD PAYLOAD:",
+          JSON.stringify(payload, null, 2)
+        );
+
+        const newRecord = await apiFetch<any>("/record", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+
+        const normalizedRecord: RecordItem = {
+          id: newRecord.id,
+          patient: newRecord.patient_name ?? `Patient #${patientId}`,
+          doctor: newRecord.doctor_name ?? `Doctor #${doctorId}`,
+          patientId: Number(newRecord.patient ?? patientId),
+          doctorId: Number(newRecord.doctor ?? doctorId),
+          appointmentId: Number(newRecord.appoinment ?? appointmentId),
+          date: newRecord.Date ?? "",
+        };
+
+        setRecords((current) => [...current, normalizedRecord]);
+      },
+
+      updateRecord: async (id, r) => {
+        const existingRecord = records.find(
+          (record) => String(record.id) === String(id)
+        );
+
+        if (!existingRecord) {
+          throw new Error("Medical record not found.");
+        }
+
+        const patientId =
+          r.patient !== undefined ? Number(r.patient) : existingRecord.patientId;
+        const doctorId =
+          r.doctor !== undefined ? Number(r.doctor) : existingRecord.doctorId;
+        const appointmentId =
+          r.appointment !== undefined
+            ? Number(r.appointment)
+            : existingRecord.appointmentId;
+
+        if (!Number.isInteger(patientId) || patientId <= 0) {
+          throw new Error("Please select a valid patient.");
+        }
+
+        if (!Number.isInteger(doctorId) || doctorId <= 0) {
+          throw new Error("Please select a valid doctor.");
+        }
+
+        if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+          throw new Error("Please select a valid appointment.");
+        }
+
+        const selectedAppointment = appointments.find(
+          (appointment: any) => Number(appointment.id) === appointmentId
+        );
+
+        if (!selectedAppointment) {
+          throw new Error("Selected appointment was not found.");
+        }
+
+        if (
+          Number(selectedAppointment.Patient) !== patientId ||
+          Number(selectedAppointment.Doctor) !== doctorId
+        ) {
+          throw new Error(
+            "The selected appointment does not belong to this patient and doctor."
+          );
+        }
+
+        const payload = {
+          patient: patientId,
+          doctor: doctorId,
+          appoinment: appointmentId,
+        };
+
+        const updatedRecord = await apiFetch<any>(`/record/${id}/`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+
+        const normalizedRecord: RecordItem = {
+          id: updatedRecord.id ?? id,
+          patient: updatedRecord.patient_name ?? existingRecord.patient,
+          doctor: updatedRecord.doctor_name ?? existingRecord.doctor,
+          patientId: Number(updatedRecord.patient ?? patientId),
+          doctorId: Number(updatedRecord.doctor ?? doctorId),
+          appointmentId: Number(updatedRecord.appoinment ?? appointmentId),
+          date: updatedRecord.Date ?? existingRecord.date,
+        };
+
+        setRecords((current) =>
+          current.map((record) =>
+            String(record.id) === String(id) ? normalizedRecord : record
+          )
+        );
+      },
+
+      deleteRecord: async (
+        id
+      ) => {
+        await apiFetch(
+          `/record/${id}/`,
           {
-            ...r,
-            id: `MR-${Date.now()}`,
-          },
-        ]),
+            method: "DELETE",
+          }
+        );
+
+        setRecords((current) =>
+          current.filter(
+            (record) =>
+              String(record.id) !==
+              String(id)
+          )
+        );
+      },
+
+      /* ===================================================
+         MESSAGES
+      =================================================== */
 
       sendMessage: (m) =>
-        setMessages((current) => [
-          {
-            ...m,
-            id: `MSG-${Date.now()}`,
-            read: false,
-            date: "Just now",
-          },
-          ...current,
-        ]),
-
-      markAllNotificationsRead: () =>
-        setNotifications((current) =>
-          current.map((notification) => ({
-            ...notification,
-            read: true,
-          }))
+        setMessages(
+          (current) => [
+            {
+              ...m,
+              id: `MSG-${Date.now()}`,
+              read: false,
+              date: "Just now",
+            },
+            ...current,
+          ]
         ),
+
+      /* ===================================================
+         NOTIFICATIONS
+      =================================================== */
+
+      markAllNotificationsRead:
+        () =>
+          setNotifications(
+            (current) =>
+              current.map(
+                (notification) => ({
+                  ...notification,
+                  read: true,
+                })
+              )
+          ),
+
+      /* ===================================================
+         SETTINGS
+      =================================================== */
 
       saveSettings: (s) =>
         setSettings(s),
 
+      /* ===================================================
+         RESET
+      =================================================== */
+
       resetData: () => {
         setPatients(seedPatients);
         setDoctors(seedDoctors);
-        setAppointments(seedAppointments);
-        setPrescriptions(seedPrescriptions);
+        setAppointments([]);
+
+        try {
+          localStorage.removeItem(
+            "hms_appointments"
+          );
+        } catch {
+          // Ignore localStorage errors
+        }
+
+        setPrescriptions(
+          seedPrescriptions
+        );
+
         setBills(seedBills);
-        setRecords(seedRecords);
+
+        /*
+         * Records are backend-driven,
+         * so reset only clears the UI state.
+         */
+        setRecords([]);
+
         setMessages(seedMessages);
+
         setNotifications(
           seedNotifications
         );
+
         setSettings(defaults);
       },
     }),
@@ -678,10 +1074,8 @@ export function HMSProvider({
       settings,
       setPatients,
       setDoctors,
-      setAppointments,
       setPrescriptions,
       setBills,
-      setRecords,
       setMessages,
       setNotifications,
       setSettings,
@@ -695,9 +1089,12 @@ export function HMSProvider({
   );
 }
 
+/* =========================================================
+   HOOK
+========================================================= */
+
 export function useHMS() {
-  const context =
-    useContext(C);
+  const context = useContext(C);
 
   if (!context) {
     throw new Error(
@@ -711,8 +1108,8 @@ export function useHMS() {
 export type {
   Prescription,
   Bill,
-  RecordItem,
   Message,
   Notification,
   Settings,
+  HMSState,
 };

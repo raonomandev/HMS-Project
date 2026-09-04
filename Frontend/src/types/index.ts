@@ -1,11 +1,16 @@
 export type Patient = {
-  id: string;
+  id: Number;
   name: string;
   age: number;
   gender: "Male" | "Female";
-  phone: string;
+  phone: Number;
   email: string;
-  condition: string;
+  Condition:"Migraine"
+    | "Hypertension"
+    | "Diabetes"
+    | "Cardiac Care"
+    | "Asthma"
+    | "Back Pain";
   status: "Active" | "Recovered" | "Critical";
 };
 
@@ -33,15 +38,12 @@ export type Doctor = {
 
 
 export type Appointment = {
-  id: string;
-  patient: string;
-  doctor: string;
-  department: string;
-  date: string;
-  time: string;
-  status: "Confirmed" | "Pending" | "Completed" | "Cancelled";
+  id: number;
+  Patient: number;
+  Doctor: number;
+  Date: string;
+  Status: boolean;
 };
-
 export type NavItem = {
   label: string;
   path: string;
