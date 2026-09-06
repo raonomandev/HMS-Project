@@ -26,7 +26,7 @@ class DoctorModel(models.Model):
     Department=models.CharField(max_length=100, choices=department, default='Cardiology')
     Experience=models.PositiveIntegerField()
     Phone=models.PositiveIntegerField(null=False)
-    Status=models.CharField(max_length=100, choices=status, default='Availble')
+    Status=models.CharField(max_length=100, choices=status, default='Availble   ')
 
     def __str__(self):
         return self.Doctor_Name

@@ -7,8 +7,8 @@ from rest_framework import generics
 class AppoinmentView(generics.ListCreateAPIView):
     queryset=AppoinmentModel.objects.all()
     serializer_class=AppoinmentSerializer
-
+  
 class AppoinmentGetView(generics.RetrieveUpdateDestroyAPIView):
     queryset=AppoinmentModel.objects.all()
     serializer_class=AppoinmentSerializer
-    
+ 

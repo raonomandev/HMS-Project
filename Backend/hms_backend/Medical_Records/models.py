@@ -11,4 +11,4 @@ class Medical_Record_Model(models.Model):
     Date=models.DateTimeField(auto_now_add=True)
    
     def __str__(self):
-        return f'{self.patient.patient_name} - {self.appoinment.Date}'
+        return f'{self.patient.name} - {self.appoinment.Date}'

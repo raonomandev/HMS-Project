@@ -12,7 +12,7 @@ export async function apiFetch<T>(
       "Content-Type": "application/json",
       Accept: "application/json",
       ...(options.headers || {}),
-    },
+    }, 
   });
 
   if (response.status === 204) {

@@ -1,5 +1,5 @@
 from django.db import models
-
+from accounts.models import User
 # Create your models here.
 class PatientModel(models.Model):
     gender=(
@@ -20,7 +20,7 @@ class PatientModel(models.Model):
         ('Recovered', 'Recovered'),
         ('Active', 'Active'),
     )
-
+    user=models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True)
     name=models.CharField(max_length=100)
     age=models.PositiveIntegerField()
     gender=models.CharField(max_length=100, choices=gender, default="Male")

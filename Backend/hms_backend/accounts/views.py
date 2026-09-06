@@ -1,16 +1,22 @@
+from math import log
+
 from django.shortcuts import render
-from .models import Permissionmodel
+from .models import User
 from .serializers import Permissionserializer
 from rest_framework import generics
-# from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny
+
 # Create your views here.
 
-class PermissionView(generics.ListCreateAPIView):
-    queryset=Permissionmodel.objects.all()
+class PermissionView(generics.CreateAPIView):
+    queryset=User.objects.all()
     serializer_class=Permissionserializer
-    # permission_classes=[IsAuthenticated]
+    permission_classes=[AllowAny]
+    
+       
 
 
 class UserGetView(generics.RetrieveDestroyAPIView):
-    queryset=Permissionmodel.objects.all()
+    queryset=User.objects.all()
     serializer_class=Permissionserializer
+    permission_classes=[AllowAny]

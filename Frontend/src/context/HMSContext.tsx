@@ -25,13 +25,16 @@ import { apiFetch } from "../services/api";
 ========================================================= */
 
 type Prescription = {
-  id: string;
+  id: string | number;
   patient: string;
   medication: string;
   dosage: string;
   doctor: string;
   issued: string;
   status: "Active" | "Completed";
+  patientId: number;
+  doctorId: number;
+  appointmentId: number;
 };
 
 type Bill = {
@@ -130,9 +133,13 @@ type HMSState = {
     id: number
   ) => Promise<void>;
 
-  addPrescription: (
-    p: Omit<Prescription, "id">
-  ) => void;
+  addPrescription: (p: {
+    patient: number;
+    doctor: number;
+    appointment: number;
+    Medication: string;
+    Dosage: string;
+  }) => Promise<void>;
 
   addBill: (
     b: Omit<Bill, "id">
@@ -189,30 +196,6 @@ const defaults: Settings = {
    SEED DATA
 ========================================================= */
 
-const seedPrescriptions: Prescription[] =
-  seedPatients.slice(0, 5).map((p, i) => ({
-    id: `RX-${700 + i}`,
-    patient: p.name,
-    medication: [
-      "Amoxicillin",
-      "Metformin",
-      "Sumatriptan",
-      "Aspirin",
-      "Salbutamol",
-    ][i],
-    dosage: [
-      "500mg · 2/day",
-      "850mg · 2/day",
-      "50mg · 1/day",
-      "75mg · 1/day",
-      "100mcg · 2/day",
-    ][i],
-    doctor:
-      seedDoctors[i % seedDoctors.length].Doctor_Name,
-    issued: `Aug ${8 - i}, 2026`,
-    status: "Active",
-  }));
-
 const seedBills: Bill[] = [
   {
     id: "INV-1048",
@@ -243,21 +226,6 @@ const seedBills: Bill[] = [
     status: "Paid",
   },
 ];
-
-const seedRecords: RecordItem[] =
-  seedPatients.map((p, i) => ({
-    id: `MR-${900 + i}`,
-    patient: p.name,
-    type: "Consultation",
-    diagnosis: p.Condition,
-    doctor:
-      seedDoctors[i % seedDoctors.length].Doctor_Name,
-    date: `2026-08-${String(
-      8 - i
-    ).padStart(2, "0")}`,
-    notes:
-      "Clinical notes available for review.",
-  }));
 
 const seedMessages: Message[] = [
   {
@@ -373,11 +341,12 @@ export function HMSProvider({
   const [appointments, setAppointments] =
     useState<Appointment[]>([]);
 
+  /*
+   * Prescriptions are backend-driven.
+   * No mock/localStorage prescriptions are used.
+   */
   const [prescriptions, setPrescriptions] =
-    useStored<Prescription[]>(
-      "hms_prescriptions",
-      seedPrescriptions
-    );
+    useState<Prescription[]>([]);
 
   const [bills, setBills] =
     useStored<Bill[]>(
@@ -418,13 +387,16 @@ export function HMSProvider({
     let mounted = true;
 
     async function loadBackendData() {
+      let loadedPatients = patients;
+      let loadedDoctors = doctors;
+
       /* ---------------- PATIENTS ---------------- */
 
       try {
         const backendPatients =
-          await apiFetch<Patient[]>(
-            "/patient/"
-          );
+          await apiFetch<Patient[]>("/patient/");
+
+        loadedPatients = backendPatients;
 
         if (mounted) {
           setPatients(backendPatients);
@@ -440,9 +412,9 @@ export function HMSProvider({
 
       try {
         const backendDoctors =
-          await apiFetch<Doctor[]>(
-            "/doctor/"
-          );
+          await apiFetch<Doctor[]>("/doctor/");
+
+        loadedDoctors = backendDoctors;
 
         if (mounted) {
           setDoctors(backendDoctors);
@@ -458,14 +430,10 @@ export function HMSProvider({
 
       try {
         const backendAppointments =
-          await apiFetch<Appointment[]>(
-            "/appoinment"
-          );
+          await apiFetch<Appointment[]>("/appoinment");
 
         if (mounted) {
-          setAppointments(
-            backendAppointments
-          );
+          setAppointments(backendAppointments);
         }
       } catch (error) {
         console.error(
@@ -478,20 +446,85 @@ export function HMSProvider({
         }
       }
 
+      /* ---------------- PRESCRIPTIONS ---------------- */
+
+      try {
+        const backendPrescriptions =
+          await apiFetch<any[]>("/prescription");
+
+        if (mounted) {
+          const normalizedPrescriptions: Prescription[] =
+            backendPrescriptions.map((prescription) => {
+              const patientId = Number(prescription.patient);
+              const doctorId = Number(prescription.doctor);
+
+              const patient = loadedPatients.find(
+                (item: any) =>
+                  Number(item.id) === patientId
+              );
+
+              const doctor = loadedDoctors.find(
+                (item: any) =>
+                  Number(item.id) === doctorId
+              );
+
+              return {
+                id: prescription.id,
+                patient:
+                  prescription.patient_name ??
+                  patient?.name ??
+                  patient?.name ??
+                  `Patient #${patientId}`,
+                medication:
+                  prescription.Medication ?? "",
+                dosage:
+                  prescription.Dosage ?? "",
+                doctor:
+                  prescription.doctor_name ??
+                  doctor?.Doctor_Name ??
+                  doctor?.Doctor_Name ??
+                  `Doctor #${doctorId}`,
+                issued:
+                  prescription.Date ?? "",
+                status:
+                  Boolean(prescription.status)
+                    ? "Active"
+                    : "Completed",
+                patientId,
+                doctorId,
+                appointmentId: Number(prescription.appoinment),
+              };
+            });
+
+          setPrescriptions(normalizedPrescriptions);
+        }
+      } catch (error) {
+        console.error(
+          "Failed to load prescriptions from backend:",
+          error
+        );
+
+        if (mounted) {
+          setPrescriptions([]);
+        }
+      }
+
       /* ---------------- MEDICAL RECORDS ---------------- */
 
       try {
         const backendRecords =
-          await apiFetch<any[]>(
-            "/record"
-          );
+          await apiFetch<any[]>("/record");
 
         if (mounted) {
           const normalizedRecords: RecordItem[] =
             backendRecords.map((record) => ({
               id: record.id,
-              patient: record.patient_name ?? `Patient #${Number(record.patient)}`,
-              doctor: record.doctor_name ?? `Doctor #${Number(record.doctor)}`,
+              patient:
+                record.patient_name ??
+                `Patient #${Number(record.patient)}`,
+              doctor:
+                record.doctor_name ??
+                `Doctor #${Number(record.doctor)}`,
               patientId: Number(record.patient),
               doctorId: Number(record.doctor),
               appointmentId: Number(record.appoinment),
@@ -513,9 +546,7 @@ export function HMSProvider({
     }
 
     try {
-      localStorage.removeItem(
-        "hms_appointments"
-      );
+      localStorage.removeItem("hms_appointments");
     } catch {
       // Ignore localStorage errors
     }
@@ -797,20 +828,130 @@ export function HMSProvider({
          PRESCRIPTIONS
       =================================================== */
 
-      addPrescription: (p) =>
-        setPrescriptions(
-          (current) => [
-            ...current,
-            {
-              ...p,
-              id: `RX-${Date.now()}`,
-            },
-          ]
-        ),
+      addPrescription: async (p) => {
+        const patientId = Number(p.patient);
+        const doctorId = Number(p.doctor);
+        const appointmentId = Number(p.appointment);
 
-      /* ===================================================
-         BILLING
-      =================================================== */
+        if (!Number.isInteger(patientId) || patientId <= 0) {
+          throw new Error("Please select a valid patient.");
+        }
+
+        if (!Number.isInteger(doctorId) || doctorId <= 0) {
+          throw new Error("Please select a valid doctor.");
+        }
+
+        if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+          throw new Error("Please select a valid appointment.");
+        }
+
+        if (!p.Medication) {
+          throw new Error("Please select a medication.");
+        }
+
+        if (!p.Dosage) {
+          throw new Error("Please select a dosage.");
+        }
+
+        const selectedPatient = patients.find(
+          (patient: any) =>
+            Number(patient.id) === patientId
+        );
+
+        const selectedDoctor = doctors.find(
+          (doctor: any) =>
+            Number(doctor.id) === doctorId
+        );
+
+        const selectedAppointment = appointments.find(
+          (appointment: any) =>
+            Number(appointment.id) === appointmentId
+        );
+
+        if (!selectedPatient) {
+          throw new Error("Selected patient was not found.");
+        }
+
+        if (!selectedDoctor) {
+          throw new Error("Selected doctor was not found.");
+        }
+
+        if (!selectedAppointment) {
+          throw new Error("Selected appointment was not found.");
+        }
+
+        if (
+          Number(selectedAppointment.Patient) !== patientId ||
+          Number(selectedAppointment.Doctor) !== doctorId
+        ) {
+          throw new Error(
+            "Prescription cannot be created because this appointment does not belong to the selected patient and doctor."
+          );
+        }
+
+        const payload = {
+          patient: patientId,
+          doctor: doctorId,
+          appoinment: appointmentId,
+          Medication: p.Medication,
+          Dosage: p.Dosage,
+        };
+
+        console.log(
+          "HMS ADD PRESCRIPTION PAYLOAD:",
+          JSON.stringify(payload, null, 2)
+        );
+
+        const newPrescription =
+          await apiFetch<any>("/prescription", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+
+        const patientRecord = selectedPatient as any;
+        const doctorRecord = selectedDoctor as any;
+
+        const normalizedPrescription: Prescription = {
+          id: newPrescription.id,
+          patient:
+            newPrescription.patient_name ??
+            patientRecord.name ??
+            patientRecord.Patient_Name ??
+            `Patient #${patientId}`,
+          medication:
+            newPrescription.Medication ??
+            p.Medication,
+          dosage:
+            newPrescription.Dosage ??
+            p.Dosage,
+          doctor:
+            newPrescription.doctor_name ??
+            doctorRecord.Doctor_Name ??
+            doctorRecord.name ??
+            `Doctor #${doctorId}`,
+          issued:
+            newPrescription.Date ??
+            "",
+          status:
+            Boolean(newPrescription.status)
+              ? "Active"
+              : "Completed",
+          patientId:
+            Number(newPrescription.patient ?? patientId),
+          doctorId:
+            Number(newPrescription.doctor ?? doctorId),
+          appointmentId:
+            Number(
+              newPrescription.appoinment ??
+              appointmentId
+            ),
+        };
+
+        setPrescriptions((current) => [
+          normalizedPrescription,
+          ...current,
+        ]);
+      },
 
       addBill: (b) =>
         setBills(
@@ -1041,9 +1182,7 @@ export function HMSProvider({
           // Ignore localStorage errors
         }
 
-        setPrescriptions(
-          seedPrescriptions
-        );
+        setPrescriptions([]);
 
         setBills(seedBills);
 
